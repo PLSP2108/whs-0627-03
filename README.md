@@ -1,17 +1,17 @@
 # Tiny Market
 
-Tiny Market은 시큐어 코딩을 적용해 개발하는 간이 중고거래 플랫폼입니다. 현재 요구사항 1의 회원가입, 로그인, 공개 프로필, 마이페이지, 자기소개 및 비밀번호 변경 기능이 구현되어 있습니다.
+Tiny Market은 시큐어 코딩을 적용해 개발하는 간이 중고거래 플랫폼입니다. 현재 요구사항 1의 회원 기능과 요구사항 2의 상품 등록·조회·관리 및 S3 이미지 저장 기능이 구현되어 있습니다.
 
 ## 기술 구성
 
 - 애플리케이션: Python 3.13, Django 5.2 LTS
 - 운영 서버: AWS EC2, Gunicorn, Nginx
 - 데이터베이스: Amazon RDS for PostgreSQL
-- 상품 이미지: Amazon S3(요구사항 2에서 연동)
+- 상품 이미지: 비공개 Amazon S3, 만료형 서명 URL
 - 비밀번호 해싱: Argon2
 - 개발 데이터베이스: SQLite(로컬 실행 편의용)
 
-운영 데이터는 EC2 로컬 디스크가 아니라 RDS에 저장합니다. 상품 이미지 파일은 이후 S3에 저장하고, 데이터베이스에는 S3 객체 키와 소유권 등의 메타데이터만 저장합니다.
+운영 데이터는 EC2 로컬 디스크가 아니라 RDS에 저장합니다. 상품 이미지 파일은 S3에 저장하고, 데이터베이스에는 S3 객체 키와 상품 소유권 등의 메타데이터만 저장합니다. 로컬 개발에서는 `media/` 디렉터리를 사용합니다.
 
 ## 현재 구현된 URL
 
@@ -26,6 +26,12 @@ Tiny Market은 시큐어 코딩을 적용해 개발하는 간이 중고거래 �
 |`/accounts/me/password/`|비밀번호 변경|로그인 사용자|
 |`/healthz/`|상태 확인|전체 공개|
 |`/admin/`|Django 관리 페이지|관리자|
+|`/products/`|공개 상품명 목록|전체 공개|
+|`/products/<상품 UUID>/`|가격·사진·설명 상세|전체 공개|
+|`/products/new/`|상품 등록|로그인 사용자|
+|`/products/mine/`|내 상품 관리|로그인 사용자|
+|`/products/<상품 UUID>/edit/`|상품 수정|상품 소유자|
+|`/products/<상품 UUID>/delete/`|상품 삭제 확인 및 처리|상품 소유자|
 
 ## 로컬 실행 방법
 
@@ -91,7 +97,7 @@ python manage.py check --deploy
   ▼
 EC2 (Nginx → Gunicorn → Django)
   ├── TLS 연결 ── RDS PostgreSQL (private subnet)
-  └── IAM Role ── S3 private bucket (상품 이미지, 요구사항 2부터 사용)
+  └── IAM Role ── S3 private bucket (상품 이미지)
 ```
 
 권장 리전은 서비스 대상과 가까운 서울 리전 `ap-northeast-2`입니다. 아래 절차는 하나의 EC2에서 시작하는 과제용 구성이며, 트래픽 증가 시 Application Load Balancer와 여러 EC2로 확장할 수 있습니다.
@@ -145,7 +151,7 @@ GRANT USAGE, CREATE ON SCHEMA public TO tiny_market_app;
 
 ### 4. S3 버킷 생성
 
-요구사항 1은 이미지를 사용하지 않으므로 S3 연결 코드는 아직 실행되지 않습니다. 요구사항 2의 상품 사진 기능을 위해 다음과 같이 미리 준비할 수 있습니다.
+상품 사진은 운영 환경에서 비공개 S3 버킷에 저장합니다. 다음과 같이 버킷을 준비합니다.
 
 1. `ap-northeast-2` 리전에 고유한 이름의 버킷을 생성합니다.
 2. 계정 및 버킷 수준의 **Block all public access** 네 항목을 모두 활성화합니다.
@@ -154,11 +160,11 @@ GRANT USAGE, CREATE ON SCHEMA public TO tiny_market_app;
 5. 오래된 미완료 멀티파트 업로드를 제거하는 Lifecycle 규칙을 설정합니다.
 6. 버킷을 정적 웹사이트로 공개하지 않습니다.
 
-향후 상품 이미지는 짧은 만료 시간을 가진 Presigned URL로 업로드하고 조회합니다. 사용자가 전달한 파일명을 객체 키로 사용하지 않고 서버가 UUID 기반 키를 생성해야 합니다.
+현재 구현은 EC2의 Django 서버가 검증·재인코딩한 이미지를 S3에 업로드하고, 조회할 때 5분 동안 유효한 서명 URL을 생성합니다. 브라우저가 S3에 직접 업로드하지 않으므로 S3 CORS 설정은 필요하지 않습니다. 사용자가 전달한 파일명은 객체 키에 사용하지 않으며 `product-images/<사용자 UUID>/<무작위 UUID>.<확장자>` 형식으로 서버가 생성합니다.
 
 ### 5. EC2 IAM 역할
 
-EC2에 장기 AWS Access Key를 저장하지 않습니다. EC2용 IAM Role을 만들고 인스턴스 프로파일로 연결합니다. S3를 실제로 연동할 때 다음과 같이 상품 이미지 경로에만 최소 권한을 부여합니다.
+EC2에 장기 AWS Access Key를 저장하지 않습니다. EC2용 IAM Role을 만들고 인스턴스 프로파일로 연결합니다. 다음과 같이 상품 이미지 경로에만 최소 권한을 부여합니다.
 
 ```json
 {
@@ -310,6 +316,8 @@ Nginx를 같은 EC2에서 사용할 때 Django는 로컬 프록시가 덮어쓴 
 6. 일반 사용자가 `/admin/`에 로그인할 수 없는지 확인합니다.
 7. EC2에서만 RDS 5432 포트에 연결할 수 있는지 확인합니다.
 8. S3 버킷의 퍼블릭 접근 차단이 유지되는지 확인합니다.
+9. JPEG·PNG·WebP 상품 사진이 등록되고 S3 객체 키가 `product-images/` 아래에 생성되는지 확인합니다.
+10. 다른 사용자가 상품 수정·삭제 URL을 직접 요청했을 때 404 응답을 받는지 확인합니다.
 
 ## 운영 및 업데이트
 
@@ -337,6 +345,11 @@ sudo systemctl restart tiny-market
 - 운영 환경 HTTPS 강제, HSTS, 클릭재킹 및 MIME 스니핑 방어 헤더
 - ORM 사용과 데이터베이스 고유 제약조건 적용
 - 운영 오류 화면에서 내부 스택 트레이스 비공개
+- 상품명·설명·가격의 서버 측 길이 및 범위 검증
+- 이미지 5MB 제한, 실제 이미지 형식 검사, 최대 2048px 재인코딩과 메타데이터 제거
+- 상품 소유자만 수정·삭제할 수 있는 객체 단위 접근 제어
+- 삭제 상품의 소프트 삭제와 S3 이미지 제거
+- 비공개 S3 버킷과 5분 만료 서명 URL 사용
 
 ## 참고 문서
 
@@ -346,4 +359,3 @@ sudo systemctl restart tiny-market
 - [Amazon RDS 자동 백업](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithAutomatedBackups.html)
 - [Amazon S3 퍼블릭 접근 차단](https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html)
 - [Amazon S3 Presigned URL](https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html)
-

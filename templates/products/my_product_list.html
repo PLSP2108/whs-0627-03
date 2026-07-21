@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block title %}내 상품 관리 · Tiny Market{% endblock %}
+
+{% block content %}
+<div class="catalog-heading">
+    <div><span class="eyebrow">내 상품 관리</span><h1>등록한 상품</h1><p>상품 정보를 확인하고 수정하거나 삭제할 수 있습니다.</p></div>
+    <a class="button" href="{% url 'products:create' %}">새 상품 등록</a>
+</div>
+
+{% if products %}
+    <div class="my-product-grid">
+        {% for product in products %}
+            <article class="my-product-card">
+                <a class="my-product-image" href="{% url 'products:detail' product.public_id %}">
+                    <img src="{{ product.image.url }}" alt="{{ product.name }} 상품 사진" loading="lazy">
+                </a>
+                <div class="my-product-copy">
+                    <span class="status-pill{% if product.status == 'active' %} status-safe{% endif %}">{{ product.get_status_display }}</span>
+                    <h2><a href="{% url 'products:detail' product.public_id %}">{{ product.name }}</a></h2>
+                    <p class="product-price-small">{{ product.price }}원</p>
+                    <div class="card-actions">
+                        <a href="{% url 'products:update' product.public_id %}">수정</a>
+                        <a class="danger-link" href="{% url 'products:delete' product.public_id %}">삭제</a>
+                    </div>
+                </div>
+            </article>
+        {% endfor %}
+    </div>
+    {% include "products/pagination.html" %}
+{% else %}
+    <section class="empty-state"><span aria-hidden="true">○</span><h2>등록한 상품이 없습니다.</h2><p>사용하지 않는 물건을 이웃에게 소개해 보세요.</p><a class="button" href="{% url 'products:create' %}">상품 등록하기</a></section>
+{% endif %}
+{% endblock %}
+

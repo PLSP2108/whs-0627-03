@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{% block title %}상품 둘러보기 · Tiny Market{% endblock %}
+
+{% block content %}
+<div class="catalog-heading">
+    <div>
+        <span class="eyebrow">동네 장터</span>
+        <h1>새로운 쓰임을 기다리는 물건들</h1>
+        <p>상품명을 선택하면 가격, 사진과 자세한 설명을 확인할 수 있습니다.</p>
+    </div>
+    {% if user.is_authenticated %}
+        <a class="button" href="{% url 'products:create' %}">상품 등록</a>
+    {% endif %}
+</div>
+
+{% if products %}
+    <ol class="product-name-list" aria-label="등록된 상품">
+        {% for product in products %}
+            <li>
+                <a href="{% url 'products:detail' product.public_id %}">
+                    <span class="product-index">{{ page_obj.start_index|add:forloop.counter0|stringformat:"02d" }}</span>
+                    <strong>{{ product.name }}</strong>
+                    <span class="product-arrow" aria-hidden="true">→</span>
+                </a>
+            </li>
+        {% endfor %}
+    </ol>
+    {% include "products/pagination.html" %}
+{% else %}
+    <section class="empty-state">
+        <span aria-hidden="true">○</span>
+        <h2>아직 등록된 상품이 없습니다.</h2>
+        <p>첫 번째 이웃에게 물건을 소개해 보세요.</p>
+        {% if user.is_authenticated %}<a class="button" href="{% url 'products:create' %}">첫 상품 등록하기</a>{% endif %}
+    </section>
+{% endif %}
+{% endblock %}
+

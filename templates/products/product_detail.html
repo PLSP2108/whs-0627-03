@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block title %}{{ product.name }} · Tiny Market{% endblock %}
+
+{% block content %}
+<a class="back-link" href="{% url 'products:list' %}">← 상품 목록</a>
+<article class="product-detail">
+    <div class="product-image-frame">
+        <img src="{{ product.image.url }}" alt="{{ product.name }} 상품 사진" width="900" height="900">
+    </div>
+    <div class="product-detail-copy">
+        <span class="eyebrow">{{ product.get_status_display }}</span>
+        <h1>{{ product.name }}</h1>
+        <p class="product-price">{{ product.price }}원</p>
+        <div class="seller-line">
+            <div class="mini-avatar" aria-hidden="true">{{ product.owner.username|first|upper }}</div>
+            <div><span>판매자</span><a href="{% url 'accounts:profile' product.owner.username %}">{{ product.owner.username }}</a></div>
+        </div>
+        <section class="product-description">
+            <h2>상품 설명</h2>
+            <p>{{ product.description|linebreaksbr }}</p>
+        </section>
+        <p class="product-date">등록 {{ product.created_at|date:"Y.m.d H:i" }} · 수정 {{ product.updated_at|date:"Y.m.d H:i" }}</p>
+        {% if user == product.owner %}
+            <div class="owner-actions">
+                <a class="button button-secondary" href="{% url 'products:update' product.public_id %}">정보 수정</a>
+                <a class="danger-link" href="{% url 'products:delete' product.public_id %}">상품 삭제</a>
+            </div>
+        {% endif %}
+    </div>
+</article>
+{% endblock %}
+

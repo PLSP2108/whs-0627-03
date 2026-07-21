@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block title %}{% if object %}상품 수정{% else %}상품 등록{% endif %} · Tiny Market{% endblock %}
+
+{% block content %}
+<div class="product-form-layout">
+    <section class="auth-intro product-form-intro">
+        <span class="eyebrow">{% if object %}상품 정보 관리{% else %}새 상품 등록{% endif %}</span>
+        <h1>{% if object %}상품 정보를<br>새롭게 다듬어요.{% else %}물건의 다음 쓰임을<br>소개해 주세요.{% endif %}</h1>
+        <p>등록한 상품은 모든 방문자가 볼 수 있습니다. 개인정보나 정확한 집 주소는 설명에 작성하지 마세요.</p>
+        <ul class="security-notes">
+            <li>JPEG, PNG, WebP 이미지만 등록할 수 있습니다.</li>
+            <li>사진은 5MB 이하로 업로드해 주세요.</li>
+            <li>사진의 위치정보 등 메타데이터는 재인코딩 과정에서 제거됩니다.</li>
+        </ul>
+    </section>
+    <section class="form-card" aria-labelledby="product-form-title">
+        <h2 id="product-form-title">{% if object %}상품 수정{% else %}상품 등록{% endif %}</h2>
+        <p class="form-lead">상품명, 가격, 설명과 대표 사진을 입력해 주세요.</p>
+        {% if object and object.image %}
+            <div class="current-image"><span>현재 사진</span><img src="{{ object.image.url }}" alt="현재 {{ object.name }} 상품 사진"></div>
+        {% endif %}
+        <form method="post" enctype="multipart/form-data" novalidate>
+            {% csrf_token %}
+            {% include "accounts/form_fields.html" %}
+            <button class="button button-full" type="submit">{% if object %}변경 내용 저장{% else %}상품 등록하기{% endif %}</button>
+        </form>
+    </section>
+</div>
+{% endblock %}
+

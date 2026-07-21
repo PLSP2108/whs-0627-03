@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+
+{% block title %}회원가입 · Tiny Market{% endblock %}
+
+{% block content %}
+<div class="auth-layout">
+    <section class="auth-intro">
+        <span class="eyebrow">새 계정 만들기</span>
+        <h1>반가워요.<br>안전한 거래를 시작해 볼까요?</h1>
+        <p>아이디는 공개 프로필에 표시됩니다. 이메일과 비밀번호는 공개되지 않아요.</p>
+        <ul class="security-notes">
+            <li>비밀번호는 10자 이상 사용해 주세요.</li>
+            <li>다른 사이트와 같은 비밀번호를 사용하지 마세요.</li>
+            <li>입력한 비밀번호는 원문으로 저장되지 않습니다.</li>
+        </ul>
+    </section>
+    <section class="form-card" aria-labelledby="register-title">
+        <h2 id="register-title">회원가입</h2>
+        <p class="form-lead">필수 정보를 입력해 주세요.</p>
+        <form method="post" novalidate>
+            {% csrf_token %}
+            {% include "accounts/form_fields.html" %}
+            <button class="button button-full" type="submit">계정 만들기</button>
+        </form>
+        <p class="form-foot">이미 계정이 있나요? <a href="{% url 'accounts:login' %}">로그인</a></p>
+    </section>
+</div>
+{% endblock %}
+

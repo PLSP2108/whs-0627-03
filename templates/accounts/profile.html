@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block title %}{{ profile_user.username }}님의 프로필 · Tiny Market{% endblock %}
+
+{% block content %}
+<section class="profile-shell">
+    <div class="profile-card">
+        <div class="avatar" aria-hidden="true">{{ profile_user.username|first|upper }}</div>
+        <div class="profile-main">
+            <span class="eyebrow">Tiny Market 이웃</span>
+            <h1>{{ profile_user.username }}</h1>
+            <p class="joined">{{ profile_user.date_joined|date:"Y년 n월" }}부터 함께했어요</p>
+            <div class="introduction">
+                {% if profile_user.introduction %}
+                    {{ profile_user.introduction|linebreaksbr }}
+                {% else %}
+                    <span class="muted">아직 자기소개를 작성하지 않았습니다.</span>
+                {% endif %}
+            </div>
+            {% if user == profile_user %}
+                <a class="button button-secondary" href="{% url 'accounts:my_page' %}">프로필 편집</a>
+            {% endif %}
+        </div>
+    </div>
+    <aside class="privacy-card">
+        <strong>개인정보 보호 안내</strong>
+        <p>공개 프로필에는 아이디, 자기소개, 가입 월만 표시됩니다. 이메일과 로그인 정보는 공개되지 않습니다.</p>
+    </aside>
+</section>
+{% endblock %}
+

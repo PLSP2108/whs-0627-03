@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block title %}마이페이지 · Tiny Market{% endblock %}
+
+{% block content %}
+<div class="dashboard-heading">
+    <div><span class="eyebrow">마이페이지</span><h1>안녕하세요, {{ user.username }}님.</h1><p>공개 프로필과 계정 보안을 관리하세요.</p></div>
+    <a class="text-link" href="{% url 'accounts:profile' user.username %}">내 공개 프로필 보기 →</a>
+</div>
+
+<div class="settings-grid">
+    <section class="settings-card">
+        <div class="card-heading"><div><span class="card-number">01</span><h2>프로필 정보</h2></div><span class="status-pill">공개</span></div>
+        <dl class="account-info">
+            <div><dt>아이디</dt><dd>{{ user.username }}</dd></div>
+            <div><dt>이메일</dt><dd>{{ user.email }}</dd></div>
+        </dl>
+        <form method="post" novalidate>
+            {% csrf_token %}
+            {% include "accounts/form_fields.html" %}
+            <button class="button" type="submit">자기소개 저장</button>
+        </form>
+    </section>
+
+    <section class="settings-card security-card">
+        <div class="card-heading"><div><span class="card-number">02</span><h2>계정 보안</h2></div><span class="status-pill status-safe">보호됨</span></div>
+        <p>비밀번호는 Argon2 방식으로 해시되어 저장됩니다. 변경하려면 현재 비밀번호를 다시 입력해야 합니다.</p>
+        <ul class="security-list">
+            <li><span>세션 자동 만료</span><strong>30분</strong></li>
+            <li><span>브라우저 종료 시</span><strong>로그아웃</strong></li>
+            <li><span>최근 로그인</span><strong>{{ user.last_login|date:"Y.m.d H:i"|default:"현재 세션" }}</strong></li>
+        </ul>
+        <a class="button button-secondary" href="{% url 'accounts:password_change' %}">비밀번호 변경</a>
+    </section>
+</div>
+{% endblock %}
+

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+
+{% block title %}로그인 · Tiny Market{% endblock %}
+
+{% block content %}
+<div class="auth-layout auth-layout-compact">
+    <section class="auth-intro">
+        <span class="eyebrow">다시 만났네요</span>
+        <h1>내 거래와 이웃을<br>다시 만나보세요.</h1>
+        <p>로그인 실패가 반복되면 계정 보호를 위해 15분 동안 로그인이 제한됩니다.</p>
+    </section>
+    <section class="form-card" aria-labelledby="login-title">
+        <h2 id="login-title">로그인</h2>
+        <p class="form-lead">Tiny Market 계정으로 계속하세요.</p>
+        <form method="post" novalidate>
+            {% csrf_token %}
+            {% include "accounts/form_fields.html" %}
+            {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+            <button class="button button-full" type="submit">로그인</button>
+        </form>
+        <p class="form-foot">아직 계정이 없나요? <a href="{% url 'accounts:register' %}">회원가입</a></p>
+    </section>
+</div>
+{% endblock %}
+

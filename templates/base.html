@@ -1,0 +1,55 @@
+{% load static %}
+<!doctype html>
+<html lang="ko">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="안전한 동네 중고거래를 위한 Tiny Market">
+    <title>{% block title %}Tiny Market{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'css/app.css' %}">
+</head>
+<body>
+    <a class="skip-link" href="#main-content">본문으로 건너뛰기</a>
+    <header class="site-header">
+        <div class="shell nav-wrap">
+            <a class="brand" href="{% url 'home' %}" aria-label="Tiny Market 홈">
+                <span class="brand-mark" aria-hidden="true">T</span>
+                <span>Tiny Market</span>
+            </a>
+            <nav class="main-nav" aria-label="주요 메뉴">
+                {% if user.is_authenticated %}
+                    <a href="{% url 'accounts:profile' user.username %}">내 프로필</a>
+                    <a class="button button-small button-secondary" href="{% url 'accounts:my_page' %}">마이페이지</a>
+                    <form method="post" action="{% url 'accounts:logout' %}">
+                        {% csrf_token %}
+                        <button class="nav-logout" type="submit">로그아웃</button>
+                    </form>
+                {% else %}
+                    <a href="{% url 'accounts:login' %}">로그인</a>
+                    <a class="button button-small" href="{% url 'accounts:register' %}">회원가입</a>
+                {% endif %}
+            </nav>
+        </div>
+    </header>
+
+    {% if messages %}
+        <div class="shell messages" aria-live="polite">
+            {% for message in messages %}
+                <div class="message message-{{ message.tags|default:'info' }}">{{ message }}</div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    <main id="main-content" class="shell page-content">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="site-footer">
+        <div class="shell footer-content">
+            <p>Tiny Market · 안전한 거래를 위한 작은 시작</p>
+            <p class="muted">개인정보와 비밀번호는 타인에게 공유하지 마세요.</p>
+        </div>
+    </footer>
+</body>
+</html>
+

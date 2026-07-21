@@ -13,6 +13,11 @@ username_validator = RegexValidator(
 
 
 class User(AbstractUser):
+    class AccountStatus(models.TextChoices):
+        ACTIVE = "active", "활성"
+        DORMANT = "dormant", "휴면"
+        SUSPENDED = "suspended", "정지"
+
     public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     username = models.CharField(
         "아이디",
@@ -23,11 +28,16 @@ class User(AbstractUser):
     )
     email = models.EmailField("이메일", unique=True)
     introduction = models.CharField("자기소개", max_length=500, blank=True)
+    balance = models.PositiveBigIntegerField("가상 잔액", default=100_000)
+    account_status = models.CharField(
+        "계정 상태", max_length=16, choices=AccountStatus.choices, default=AccountStatus.ACTIVE
+    )
 
     class Meta:
         constraints = [
             models.UniqueConstraint(Lower("username"), name="accounts_user_username_ci_unique"),
             models.UniqueConstraint(Lower("email"), name="accounts_user_email_ci_unique"),
+            models.CheckConstraint(condition=models.Q(balance__gte=0), name="accounts_user_balance_nonnegative"),
         ]
 
     def save(self, *args, **kwargs):
@@ -49,4 +59,3 @@ class LoginAttempt(models.Model):
 
     class Meta:
         indexes = [models.Index(fields=["updated_at"], name="login_attempt_updated_idx")]
-

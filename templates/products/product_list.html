@@ -13,6 +13,11 @@
         <a class="button" href="{% url 'products:create' %}">상품 등록</a>
     {% endif %}
 </div>
+<form class="search-bar search-bar-compact" method="get" action="{% url 'products:search' %}">
+    <label class="sr-only" for="catalog-search">상품 검색</label>
+    <input class="form-control" id="catalog-search" name="q" maxlength="100" placeholder="상품명이나 설명 검색">
+    <button class="button" type="submit">검색</button>
+</form>
 
 {% if products %}
     <ol class="product-name-list" aria-label="등록된 상품">
@@ -36,4 +41,3 @@
     </section>
 {% endif %}
 {% endblock %}
-

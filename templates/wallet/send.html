@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block title %}송금 · Tiny Market{% endblock %}
+{% block content %}
+<div class="auth-layout"><section class="auth-intro"><span class="eyebrow">잔액 {{ user.balance|floatformat:0 }}원</span><h1>가상 머니<br>송금하기</h1><p>받는 사람과 금액을 확인하고 현재 비밀번호로 승인해 주세요.</p></section><section class="form-card"><form method="post" novalidate>{% csrf_token %}{{ form.idempotency_key }}{% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}{% for field in form.visible_fields %}<div class="field-group"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}<button class="button button-full" type="submit">확인 후 송금</button></form></section></div>
+{% endblock %}

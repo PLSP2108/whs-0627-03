@@ -1,11 +1,16 @@
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.conf import settings
+from django.core.cache import cache
 from django.db import transaction
+from django.db.models import Q
+from django.http import HttpResponse
 from django.shortcuts import redirect
 from django.urls import reverse_lazy
 from django.views.generic import CreateView, DetailView, ListView, UpdateView
 
-from .forms import ProductForm
+from accounts.security import get_client_ip
+from .forms import ProductForm, ProductSearchForm
 from .models import Product
 
 
@@ -18,6 +23,56 @@ class ProductListView(ListView):
         return Product.objects.filter(status=Product.Status.ACTIVE, owner__is_active=True).only(
             "public_id", "name", "created_at"
         )
+
+
+class ProductSearchView(ListView):
+    template_name = "products/product_search.html"
+    context_object_name = "products"
+    paginate_by = 20
+
+    def dispatch(self, request, *args, **kwargs):
+        key = f"product-search-rate:{get_client_ip(request)}"
+        if cache.add(key, 1, timeout=60):
+            allowed = True
+        else:
+            try:
+                allowed = cache.incr(key) <= settings.SEARCH_RATE_LIMIT_PER_MINUTE
+            except ValueError:
+                cache.set(key, 1, timeout=60)
+                allowed = True
+        if not allowed:
+            return HttpResponse("요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.", status=429)
+        self.search_form = ProductSearchForm(request.GET)
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_queryset(self):
+        queryset = Product.objects.filter(
+            status=Product.Status.ACTIVE, owner__is_active=True
+        ).select_related("owner")
+        if not self.search_form.is_valid():
+            return queryset.none()
+        query = self.search_form.cleaned_data["q"]
+        if query:
+            queryset = queryset.filter(Q(name__icontains=query) | Q(description__icontains=query))
+        ordering = {
+            "price_asc": ("price", "-created_at"),
+            "price_desc": ("-price", "-created_at"),
+            "newest": ("-created_at",),
+        }.get(self.search_form.cleaned_data.get("sort") or "newest", ("-created_at",))
+        return queryset.order_by(*ordering)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["search_form"] = self.search_form
+        query = self.request.GET.copy()
+        query.pop("page", None)
+        context["pagination_query"] = query.urlencode()
+        return context
+
+    def render_to_response(self, context, **response_kwargs):
+        if not self.search_form.is_valid():
+            response_kwargs["status"] = 400
+        return super().render_to_response(context, **response_kwargs)
 
 
 class ProductDetailView(DetailView):

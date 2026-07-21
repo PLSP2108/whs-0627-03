@@ -59,8 +59,9 @@ def submit_user_report(reporter, target_user, reason):
     count = Report.objects.filter(target_user=locked_target).count()
     action_taken = False
     if count >= settings.REPORT_BLOCK_THRESHOLD and locked_target.is_active:
+        locked_target.account_status = User.AccountStatus.DORMANT
         locked_target.is_active = False
-        locked_target.save(update_fields=["is_active"])
+        locked_target.save(update_fields=["account_status", "is_active"])
         Report.objects.filter(target_user=locked_target).update(status=Report.Status.AUTO_ACTIONED)
         ModerationEvent.objects.create(
             action=ModerationEvent.Action.USER_DORMANT,
@@ -115,4 +116,3 @@ def submit_product_report(reporter, target_product, reason):
         )
         action_taken = True
     return report, action_taken
-

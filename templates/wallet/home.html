@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}내 지갑 · Tiny Market{% endblock %}
+{% block content %}
+<div class="dashboard-heading"><div><span class="eyebrow">안전한 가상 거래</span><h1>내 지갑</h1><p>현재 잔액 <strong>{{ user.balance|floatformat:0 }}원</strong></p></div><a class="button" href="{% url 'wallet:send' %}">송금하기</a></div>
+<section class="report-list" aria-label="송금 내역">
+{% for transfer in transfers %}<article class="report-card"><div class="report-card-heading"><div><span class="eyebrow">{{ transfer.get_status_display }}</span><h2>{% if transfer.sender_id == user.id %}{{ transfer.recipient.username }}님에게 송금{% else %}{{ transfer.sender.username }}님에게 받음{% endif %}</h2></div><strong>{% if transfer.sender_id == user.id %}-{% else %}+{% endif %}{{ transfer.amount|floatformat:0 }}원</strong></div><time>{{ transfer.created_at }}</time></article>
+{% empty %}<section class="empty-state"><h2>아직 송금 내역이 없습니다.</h2></section>{% endfor %}
+</section>
+{% endblock %}

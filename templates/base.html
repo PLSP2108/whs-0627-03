@@ -19,6 +19,8 @@
             <nav class="main-nav" aria-label="주요 메뉴">
                 <a class="nav-wide" href="{% url 'products:list' %}">상품</a>
                 {% if user.is_authenticated %}
+                    {% if user.is_staff %}<a href="{% url 'administration:dashboard' %}">관리</a>{% endif %}
+                    <a href="{% url 'wallet:home' %}">지갑</a>
                     <a href="{% url 'chat:global' %}">채팅</a>
                     <a class="nav-wide" href="{% url 'products:my_list' %}">내 상품</a>
                     <a href="{% url 'products:create' %}">상품 등록</a>

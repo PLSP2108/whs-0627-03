@@ -17,6 +17,22 @@ ALLOWED_IMAGE_FORMATS = {"JPEG", "PNG", "WEBP"}
 Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
 
 
+class ProductSearchForm(forms.Form):
+    SORT_CHOICES = (
+        ("newest", "최신순"),
+        ("price_asc", "낮은 가격순"),
+        ("price_desc", "높은 가격순"),
+    )
+    q = forms.CharField(label="검색어", max_length=100, required=False)
+    sort = forms.ChoiceField(label="정렬", choices=SORT_CHOICES, required=False)
+
+    def clean_q(self):
+        query = " ".join(self.cleaned_data["q"].split())
+        if any(ord(char) < 32 for char in query):
+            raise ValidationError("검색어에 사용할 수 없는 문자가 있습니다.")
+        return query
+
+
 class ProductForm(forms.ModelForm):
     class Meta:
         model = Product

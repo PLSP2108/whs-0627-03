@@ -1,0 +1,4 @@
+{% extends "base.html" %}{% block title %}관리 대시보드 · Tiny Market{% endblock %}{% block content %}
+{% include "administration/_nav.html" %}<div class="catalog-heading"><div><span class="eyebrow">운영 현황</span><h1>관리 대시보드</h1></div></div>
+<section class="admin-stats"><div>사용자<strong>{{ counts.users }}</strong></div><div>상품<strong>{{ counts.products }}</strong></div><div>신고<strong>{{ counts.reports }}</strong></div><div>채팅<strong>{{ counts.messages }}</strong></div><div>송금<strong>{{ counts.transfers }}</strong></div></section>
+<h2>최근 감사 로그</h2><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>시각</th><th>관리자</th><th>작업</th><th>대상</th></tr></thead><tbody>{% for log in audit_logs %}<tr><td>{{ log.created_at }}</td><td>{{ log.actor.username }}</td><td>{{ log.action }}</td><td>{{ log.target_type }} #{{ log.target_id }}</td></tr>{% empty %}<tr><td colspan="4">기록이 없습니다.</td></tr>{% endfor %}</tbody></table></div>{% endblock %}

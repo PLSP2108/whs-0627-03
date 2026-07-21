@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}상품 검색 · Tiny Market{% endblock %}
+{% block content %}
+<div class="catalog-heading"><div><span class="eyebrow">안전한 상품 탐색</span><h1>상품 검색</h1><p>공개 상태인 상품만 검색 결과에 표시됩니다.</p></div></div>
+<form class="search-bar" method="get">
+    <div><label class="sr-only" for="{{ search_form.q.id_for_label }}">{{ search_form.q.label }}</label>{{ search_form.q }}{{ search_form.q.errors }}</div>
+    <div><label class="sr-only" for="{{ search_form.sort.id_for_label }}">{{ search_form.sort.label }}</label>{{ search_form.sort }}</div>
+    <button class="button" type="submit">검색</button>
+</form>
+<section class="search-grid" aria-label="검색 결과">
+{% for product in products %}
+<a class="search-card" href="{% url 'products:detail' product.public_id %}"><div class="search-card-image"><img src="{{ product.image.url }}" alt=""></div><div><h2>{{ product.name }}</h2><p>{{ product.price|floatformat:0 }}원</p></div></a>
+{% empty %}<section class="empty-state"><h2>조건에 맞는 상품이 없습니다.</h2></section>{% endfor %}
+</section>
+{% include "products/pagination.html" %}
+{% endblock %}

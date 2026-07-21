@@ -41,6 +41,8 @@ INSTALLED_APPS = [
     "channels",
     "chat",
     "moderation",
+    "wallet",
+    "administration",
 ]
 
 MIDDLEWARE = [
@@ -210,6 +212,9 @@ FILE_UPLOAD_MAX_MEMORY_SIZE = 6 * 1024 * 1024
 
 REPORT_BLOCK_THRESHOLD = max(1, int(os.getenv("REPORT_BLOCK_THRESHOLD", "3")))
 REPORT_RATE_LIMIT_PER_HOUR = max(1, int(os.getenv("REPORT_RATE_LIMIT_PER_HOUR", "10")))
+TRANSFER_RATE_LIMIT_PER_MINUTE = max(1, int(os.getenv("TRANSFER_RATE_LIMIT_PER_MINUTE", "5")))
+SEARCH_RATE_LIMIT_PER_MINUTE = max(1, int(os.getenv("SEARCH_RATE_LIMIT_PER_MINUTE", "60")))
+ADMIN_REAUTH_MAX_AGE_SECONDS = max(60, int(os.getenv("ADMIN_REAUTH_MAX_AGE_SECONDS", "300")))
 
 LOGGING = {
     "version": 1,

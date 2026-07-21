@@ -3,6 +3,7 @@ import shutil
 import tempfile
 
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.cache import cache
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from PIL import Image
@@ -196,6 +197,61 @@ class ProductPublicViewTests(MediaTestCase):
         self.assertNotContains(response, "<script>alert(1)</script>")
         self.assertNotContains(response, '<img src=x onerror="alert(1)">')
         self.assertContains(response, "&lt;script&gt;", html=False)
+
+
+class ProductSearchTests(MediaTestCase):
+    def setUp(self):
+        super().setUp()
+        cache.clear()
+
+    def test_searches_name_and_description_with_orm_parameters(self):
+        by_name = self.create_product(name="빈티지 조명", description="거실 소품", price=30000)
+        by_description = self.create_product(name="나무 선반", description="빈티지 수납", price=20000)
+        self.create_product(name="게임 패드", description="전자기기", price=10000)
+        response = self.client.get(reverse("products:search"), {"q": "빈티지"})
+        self.assertContains(response, by_name.name)
+        self.assertContains(response, by_description.name)
+        self.assertNotContains(response, "게임 패드")
+        injection = self.client.get(reverse("products:search"), {"q": "%' OR 1=1 --"})
+        self.assertEqual(list(injection.context["products"]), [])
+
+    def test_excludes_blocked_deleted_and_inactive_owner_products(self):
+        self.create_product(name="공개 상품")
+        self.create_product(name="차단 상품", status=Product.Status.BLOCKED)
+        self.create_product(name="삭제 상품", status=Product.Status.DELETED)
+        inactive = User.objects.create_user(
+            username="inactive_search", email="inactive-search@example.com", password=TEST_PASSWORD
+        )
+        inactive.account_status = User.AccountStatus.SUSPENDED
+        inactive.is_active = False
+        inactive.save(update_fields=["account_status", "is_active"])
+        self.create_product(owner=inactive, name="정지 사용자 상품")
+        response = self.client.get(reverse("products:search"))
+        self.assertContains(response, "공개 상품")
+        self.assertNotContains(response, "차단 상품")
+        self.assertNotContains(response, "삭제 상품")
+        self.assertNotContains(response, "정지 사용자 상품")
+
+    def test_price_sorting_and_input_validation(self):
+        cheap = self.create_product(name="저가 상품", price=100)
+        expensive = self.create_product(name="고가 상품", price=900)
+        response = self.client.get(reverse("products:search"), {"sort": "price_asc"})
+        products = list(response.context["products"])
+        self.assertEqual([products[0], products[1]], [cheap, expensive])
+        self.assertEqual(
+            self.client.get(reverse("products:search"), {"q": "a" * 101}).status_code, 400
+        )
+
+    def test_output_is_escaped(self):
+        self.create_product(name="<script>alert(1)</script>", description="safe")
+        response = self.client.get(reverse("products:search"), {"q": "script"})
+        self.assertNotContains(response, "<script>alert(1)</script>")
+        self.assertContains(response, "&lt;script&gt;", html=False)
+
+    @override_settings(SEARCH_RATE_LIMIT_PER_MINUTE=1)
+    def test_search_rate_limit(self):
+        self.assertEqual(self.client.get(reverse("products:search")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("products:search")).status_code, 429)
 
 
 class ProductOwnershipTests(MediaTestCase):

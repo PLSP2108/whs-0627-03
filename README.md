@@ -75,6 +75,8 @@ python manage.py migrate
 python manage.py createsuperuser
 ```
 
+생성한 관리자 계정은 Django 기본 `/admin/`이 아니라 보안 통제가 적용된 `/manage/login/`에서 사용합니다. 일반 사용자는 이 경로로 로그인하거나 관리 URL에 직접 접근할 수 없습니다.
+
 ### 3. 개발 서버 실행
 
 ```powershell
@@ -264,6 +266,9 @@ REDIS_URL=rediss://ELASTICACHE-ENDPOINT:6379/0
 
 REPORT_BLOCK_THRESHOLD=3
 REPORT_RATE_LIMIT_PER_HOUR=10
+TRANSFER_RATE_LIMIT_PER_MINUTE=5
+SEARCH_RATE_LIMIT_PER_MINUTE=60
+ADMIN_REAUTH_MAX_AGE_SECONDS=300
 ```
 
 비밀키는 다음과 같이 생성할 수 있습니다.

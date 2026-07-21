@@ -19,6 +19,8 @@
             </div>
             {% if user == profile_user %}
                 <a class="button button-secondary" href="{% url 'accounts:my_page' %}">프로필 편집</a>
+            {% elif user.is_authenticated %}
+                <a class="danger-link" href="{% url 'moderation:report_user' profile_user.username %}">사용자 신고</a>
             {% endif %}
         </div>
     </div>
@@ -28,4 +30,3 @@
     </aside>
 </section>
 {% endblock %}
-

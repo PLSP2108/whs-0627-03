@@ -1,13 +1,14 @@
 # Tiny Market
 
-Tiny Market은 시큐어 코딩을 적용해 개발하는 간이 중고거래 플랫폼입니다. 현재 요구사항 1의 회원 기능과 요구사항 2의 상품 등록·조회·관리 및 S3 이미지 저장 기능이 구현되어 있습니다.
+Tiny Market은 시큐어 코딩을 적용해 개발하는 간이 중고거래 플랫폼입니다. 현재 회원, 상품, 전체·1대1 실시간 채팅, 사용자·상품 신고와 자동 차단 기능이 구현되어 있습니다.
 
 ## 기술 구성
 
 - 애플리케이션: Python 3.13, Django 5.2 LTS
-- 운영 서버: AWS EC2, Gunicorn, Nginx
+- 운영 서버: AWS EC2, Daphne ASGI, Nginx
 - 데이터베이스: Amazon RDS for PostgreSQL
 - 상품 이미지: 비공개 Amazon S3, 만료형 서명 URL
+- 실시간 메시지 전달: Django Channels, 선택적으로 ElastiCache Redis
 - 비밀번호 해싱: Argon2
 - 개발 데이터베이스: SQLite(로컬 실행 편의용)
 
@@ -32,6 +33,12 @@ Tiny Market은 시큐어 코딩을 적용해 개발하는 간이 중고거래 �
 |`/products/mine/`|내 상품 관리|로그인 사용자|
 |`/products/<상품 UUID>/edit/`|상품 수정|상품 소유자|
 |`/products/<상품 UUID>/delete/`|상품 삭제 확인 및 처리|상품 소유자|
+|`/chat/`|1대1 채팅 목록과 사용자 선택|로그인 사용자|
+|`/chat/global/`|전체 사용자 채팅|로그인 사용자|
+|`/chat/direct/<아이디>/`|1대1 채팅|대화 참여자|
+|`/reports/users/<아이디>/`|사용자 신고|로그인 사용자|
+|`/reports/products/<상품 UUID>/`|상품 신고|로그인 사용자|
+|`/reports/mine/`|내 신고 내역|로그인 사용자|
 
 ## 로컬 실행 방법
 
@@ -95,9 +102,10 @@ python manage.py check --deploy
 사용자
   │ HTTPS
   ▼
-EC2 (Nginx → Gunicorn → Django)
+EC2 (Nginx → Daphne ASGI → Django/Channels)
   ├── TLS 연결 ── RDS PostgreSQL (private subnet)
-  └── IAM Role ── S3 private bucket (상품 이미지)
+  ├── IAM Role ── S3 private bucket (상품 이미지)
+  └── 선택 연결 ── ElastiCache Redis (채팅 이벤트·Rate Limiting 공유)
 ```
 
 권장 리전은 서비스 대상과 가까운 서울 리전 `ap-northeast-2`입니다. 아래 절차는 하나의 EC2에서 시작하는 과제용 구성이며, 트래픽 증가 시 Application Load Balancer와 여러 EC2로 확장할 수 있습니다.
@@ -123,8 +131,11 @@ EC2와 RDS에 서로 다른 보안 그룹을 사용합니다.
 |`tiny-market-ec2-sg`|TCP 80, 443|`0.0.0.0/0`, `::/0`|
 |`tiny-market-ec2-sg`|TCP 22|관리자 고정 IP만 허용하거나 규칙을 없애고 Session Manager 사용|
 |`tiny-market-rds-sg`|TCP 5432|`tiny-market-ec2-sg` 보안 그룹|
+|`tiny-market-redis-sg`(선택)|TCP 6379|`tiny-market-ec2-sg` 보안 그룹|
 
 RDS 5432 포트에 `0.0.0.0/0`을 지정하지 않습니다. EC2 인스턴스에는 가능하면 퍼블릭 SSH 대신 AWS Systems Manager Session Manager를 사용합니다.
+
+ElastiCache를 추가할 경우 Redis를 퍼블릭에 노출하지 않고 private subnet에 배치하며, 6379 포트는 EC2 보안 그룹에서 오는 연결만 허용합니다.
 
 ### 3. RDS PostgreSQL 생성
 
@@ -247,6 +258,12 @@ DJANGO_CSRF_COOKIE_SECURE=true
 
 AWS_STORAGE_BUCKET_NAME=YOUR_PRIVATE_BUCKET
 AWS_S3_REGION_NAME=ap-northeast-2
+
+# ElastiCache를 사용할 때 rediss:// TLS 엔드포인트를 설정합니다.
+REDIS_URL=rediss://ELASTICACHE-ENDPOINT:6379/0
+
+REPORT_BLOCK_THRESHOLD=3
+REPORT_RATE_LIMIT_PER_HOUR=10
 ```
 
 비밀키는 다음과 같이 생성할 수 있습니다.
@@ -278,7 +295,7 @@ sudo -u tiny-market bash -c 'set -a; source /etc/tiny-market/tiny-market.env; se
 sudo -u tiny-market bash -c 'set -a; source /etc/tiny-market/tiny-market.env; set +a; /opt/tiny-market/.venv/bin/python /opt/tiny-market/manage.py createsuperuser'
 ```
 
-### 10. Gunicorn systemd 서비스
+### 10. Daphne ASGI systemd 서비스
 
 저장소의 `deploy/tiny-market.service.example`을 복사합니다.
 
@@ -289,11 +306,11 @@ sudo systemctl enable --now tiny-market
 sudo systemctl status tiny-market
 ```
 
-서비스는 전용 `tiny-market` 사용자로 실행되며 `/run/tiny-market/gunicorn.sock` 유닉스 소켓을 통해 Nginx와 통신합니다.
+서비스는 전용 `tiny-market` 사용자로 실행되며 `/run/tiny-market/daphne.sock` 유닉스 소켓을 통해 Nginx와 통신합니다. Daphne는 일반 HTTP 요청과 WebSocket 요청을 함께 처리합니다.
 
 ### 11. Nginx와 HTTPS
 
-`deploy/nginx.conf.example`의 `market.example.com`을 실제 도메인으로 바꿔 설치합니다.
+`deploy/nginx.conf.example`의 `market.example.com`을 실제 도메인으로 바꿔 설치합니다. 예제에는 WebSocket의 `Upgrade`와 `Connection` 헤더 전달 설정이 포함되어 있습니다.
 
 ```bash
 sudo cp /opt/tiny-market/deploy/nginx.conf.example /etc/nginx/sites-available/tiny-market
@@ -305,6 +322,14 @@ sudo systemctl reload nginx
 도메인의 DNS A 레코드를 EC2 Elastic IP로 연결하고 Let's Encrypt Certbot 또는 Application Load Balancer와 ACM을 이용해 HTTPS를 적용합니다. HTTPS 구성이 완료되기 전에는 `DJANGO_SECURE_SSL_REDIRECT`, `DJANGO_SESSION_COOKIE_SECURE`, `DJANGO_CSRF_COOKIE_SECURE`를 활성화하면 정상 로그인할 수 없으므로, 인증서 적용과 동시에 세 값을 `true`로 전환합니다.
 
 Nginx를 같은 EC2에서 사용할 때 Django는 로컬 프록시가 덮어쓴 `X-Real-IP`만 신뢰합니다. 외부 요청의 임의 헤더는 신뢰하지 않도록 구현되어 있습니다. 프록시 구조를 변경하면 `DJANGO_TRUSTED_PROXY_IPS`도 실제 신뢰 가능한 프록시 주소만 포함하도록 수정해야 합니다.
+
+운영 환경의 채팅은 HTTPS와 함께 `wss://`로 연결됩니다. 인증 쿠키가 포함되는 WebSocket 요청은 Django `ALLOWED_HOSTS`를 기준으로 Origin을 검사하므로 실제 서비스 도메인을 정확히 설정해야 합니다.
+
+### 선택 사항: ElastiCache Redis
+
+`REDIS_URL`을 비워 두면 단일 Daphne 프로세스에서 사용할 수 있는 인메모리 채널과 캐시를 사용합니다. 과제 로컬 실행과 단일 프로세스 확인에는 충분하지만, 여러 ASGI 프로세스나 여러 EC2에서는 채팅 이벤트와 Rate Limiting 상태를 공유하지 못합니다.
+
+확장 또는 실제 운영 환경에서는 private ElastiCache Redis를 만들고 전송 중 암호화를 활성화한 뒤 `REDIS_URL=rediss://...`를 설정합니다. Redis에는 채팅 원문을 영구 저장하지 않으며, 채팅 기록의 원본은 RDS PostgreSQL에 저장됩니다.
 
 ### 12. 배포 확인
 
@@ -318,6 +343,12 @@ Nginx를 같은 EC2에서 사용할 때 Django는 로컬 프록시가 덮어쓴 
 8. S3 버킷의 퍼블릭 접근 차단이 유지되는지 확인합니다.
 9. JPEG·PNG·WebP 상품 사진이 등록되고 S3 객체 키가 `product-images/` 아래에 생성되는지 확인합니다.
 10. 다른 사용자가 상품 수정·삭제 URL을 직접 요청했을 때 404 응답을 받는지 확인합니다.
+11. `wss://도메인/ws/chat/global/` 연결이 로그인 사용자에게만 허용되는지 확인합니다.
+12. 두 사용자의 1대1 채팅을 제3자가 연결했을 때 거부되는지 확인합니다.
+13. 채팅 메시지가 RDS에 저장되고 새로고침 후에도 표시되는지 확인합니다.
+14. 동일 사용자가 10초 안에 10개를 넘는 메시지를 보내면 제한되는지 확인합니다.
+15. 서로 다른 3명이 같은 상품을 신고하면 상품이 목록과 상세에서 차단되는지 확인합니다.
+16. 서로 다른 3명이 같은 사용자를 신고하면 계정이 비활성화되고 해당 사용자의 상품이 숨겨지는지 확인합니다.
 
 ## 운영 및 업데이트
 
@@ -330,7 +361,7 @@ sudo -u tiny-market bash -c 'set -a; source /etc/tiny-market/tiny-market.env; se
 sudo systemctl restart tiny-market
 ```
 
-정기적으로 RDS 복구 테스트, 로그인 실패 로그, EC2 및 RDS 보안 업데이트, Django 보안 패치, S3 접근 정책을 점검합니다.
+정기적으로 RDS 복구 테스트, 로그인 및 채팅 제한 로그, EC2·RDS·Redis 보안 업데이트, Django/Channels 보안 패치, S3 접근 정책을 점검합니다.
 
 ## 보안 구현 요약
 
@@ -350,6 +381,16 @@ sudo systemctl restart tiny-market
 - 상품 소유자만 수정·삭제할 수 있는 객체 단위 접근 제어
 - 삭제 상품의 소프트 삭제와 S3 이미지 제거
 - 비공개 S3 버킷과 5분 만료 서명 URL 사용
+- 인증된 세션만 WebSocket 연결 허용
+- `AllowedHostsOriginValidator`를 통한 교차 사이트 WebSocket 요청 차단
+- 1대1 채팅 참여자 서버 측 검증과 메시지 1~1000자 제한
+- 사용자별 10초당 채팅 메시지 10개 제한
+- 채팅 메시지 RDS 영구 저장 및 화면 출력 인코딩
+- 신고 사유 10~1000자 검증과 CSRF 보호
+- 자기 신고·자기 상품 신고 및 동일 대상 중복 신고 차단
+- 사용자별 시간당 신고 횟수 제한
+- 서로 다른 3명의 신고 누적 시 상품 차단 또는 사용자 휴면 전환
+- 자동 조치 내용을 수정할 수 없는 감사 이벤트로 기록
 
 ## 참고 문서
 
@@ -359,3 +400,5 @@ sudo systemctl restart tiny-market
 - [Amazon RDS 자동 백업](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithAutomatedBackups.html)
 - [Amazon S3 퍼블릭 접근 차단](https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html)
 - [Amazon S3 Presigned URL](https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html)
+- [Django Channels WebSocket 보안](https://channels.readthedocs.io/en/stable/topics/security.html)
+- [Amazon ElastiCache 문서](https://docs.aws.amazon.com/elasticache/)

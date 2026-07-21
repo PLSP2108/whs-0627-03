@@ -1,6 +1,7 @@
 [Unit]
-Description=Tiny Market Django application
-After=network.target
+Description=Tiny Market Django ASGI application
+Wants=network-online.target
+After=network-online.target
 
 [Service]
 Type=simple
@@ -10,9 +11,9 @@ WorkingDirectory=/opt/tiny-market
 EnvironmentFile=/etc/tiny-market/tiny-market.env
 RuntimeDirectory=tiny-market
 RuntimeDirectoryMode=0750
-ExecStart=/opt/tiny-market/.venv/bin/gunicorn config.wsgi:application --workers 3 --bind unix:/run/tiny-market/gunicorn.sock --umask 007 --access-logfile - --error-logfile - --timeout 30
-ExecReload=/bin/kill -s HUP $MAINPID
-KillSignal=SIGQUIT
+UMask=0007
+ExecStart=/opt/tiny-market/.venv/bin/daphne -u /run/tiny-market/daphne.sock --proxy-headers --proxy-headers-host X-Real-IP --websocket-max-message-size 4096 --websocket-max-frame-size 4096 --ping-interval 30 --ping-timeout 10 config.asgi:application
+KillSignal=SIGTERM
 TimeoutStopSec=10
 PrivateTmp=true
 NoNewPrivileges=true

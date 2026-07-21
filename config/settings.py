@@ -29,6 +29,7 @@ CSRF_TRUSTED_ORIGINS = env_list("DJANGO_CSRF_TRUSTED_ORIGINS")
 TRUSTED_PROXY_IPS = set(env_list("DJANGO_TRUSTED_PROXY_IPS", "127.0.0.1,::1"))
 
 INSTALLED_APPS = [
+    "daphne",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -37,6 +38,9 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "accounts",
     "products",
+    "channels",
+    "chat",
+    "moderation",
 ]
 
 MIDDLEWARE = [
@@ -69,6 +73,39 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
+
+REDIS_URL = os.getenv("REDIS_URL", "")
+if REDIS_URL:
+    CHANNEL_LAYERS = {
+        "default": {
+            "BACKEND": "channels_redis.core.RedisChannelLayer",
+            "CONFIG": {
+                "hosts": [REDIS_URL],
+                "prefix": "tiny_market_channels",
+                "capacity": 100,
+                "expiry": 60,
+                "group_expiry": 3600,
+            },
+        }
+    }
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "LOCATION": REDIS_URL,
+            "KEY_PREFIX": "tiny_market_cache",
+            "TIMEOUT": 300,
+        }
+    }
+else:
+    CHANNEL_LAYERS = {
+        "default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}
+    }
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "tiny-market-local-cache",
+        }
+    }
 
 if os.getenv("DB_HOST"):
     db_options = {"sslmode": os.getenv("DB_SSLMODE", "require")}
@@ -170,6 +207,9 @@ SECURE_HSTS_PRELOAD = not DEBUG
 
 DATA_UPLOAD_MAX_MEMORY_SIZE = 6 * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = 6 * 1024 * 1024
+
+REPORT_BLOCK_THRESHOLD = max(1, int(os.getenv("REPORT_BLOCK_THRESHOLD", "3")))
+REPORT_RATE_LIMIT_PER_HOUR = max(1, int(os.getenv("REPORT_RATE_LIMIT_PER_HOUR", "10")))
 
 LOGGING = {
     "version": 1,

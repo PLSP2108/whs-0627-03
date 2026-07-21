@@ -17,9 +17,10 @@
                 <span>Tiny Market</span>
             </a>
             <nav class="main-nav" aria-label="주요 메뉴">
-                <a href="{% url 'products:list' %}">상품</a>
+                <a class="nav-wide" href="{% url 'products:list' %}">상품</a>
                 {% if user.is_authenticated %}
-                    <a href="{% url 'products:my_list' %}">내 상품</a>
+                    <a href="{% url 'chat:global' %}">채팅</a>
+                    <a class="nav-wide" href="{% url 'products:my_list' %}">내 상품</a>
                     <a href="{% url 'products:create' %}">상품 등록</a>
                     <a class="button button-small button-secondary" href="{% url 'accounts:my_page' %}">마이페이지</a>
                     <form method="post" action="{% url 'accounts:logout' %}">

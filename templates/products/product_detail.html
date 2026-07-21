@@ -26,8 +26,11 @@
                 <a class="button button-secondary" href="{% url 'products:update' product.public_id %}">정보 수정</a>
                 <a class="danger-link" href="{% url 'products:delete' product.public_id %}">상품 삭제</a>
             </div>
+        {% elif user.is_authenticated %}
+            <div class="owner-actions">
+                <a class="danger-link" href="{% url 'moderation:report_product' product.public_id %}">이 상품 신고</a>
+            </div>
         {% endif %}
     </div>
 </article>
 {% endblock %}
-

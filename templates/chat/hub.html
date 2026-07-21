@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+
+{% block title %}채팅 · Tiny Market{% endblock %}
+
+{% block content %}
+<div class="catalog-heading">
+    <div><span class="eyebrow">이웃과 대화하기</span><h1>채팅</h1><p>전체 이웃과 이야기하거나 한 명을 선택해 1대1 대화를 시작하세요.</p></div>
+    <a class="button" href="{% url 'chat:global' %}">전체 채팅 입장</a>
+</div>
+
+<div class="chat-hub-grid">
+    <section class="settings-card">
+        <div class="card-heading"><div><span class="card-number">01</span><h2>최근 1대1 채팅</h2></div></div>
+        {% if conversations %}
+            <ul class="user-list">
+                {% for item in conversations %}
+                    <li><a href="{% url 'chat:direct' item.other.username %}"><span class="mini-avatar" aria-hidden="true">{{ item.other.username|first|upper }}</span><strong>{{ item.other.username }}</strong><span aria-hidden="true">→</span></a></li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p class="muted">아직 시작한 1대1 채팅이 없습니다.</p>
+        {% endif %}
+    </section>
+    <section class="settings-card">
+        <div class="card-heading"><div><span class="card-number">02</span><h2>대화할 이웃</h2></div></div>
+        {% if users %}
+            <ul class="user-list">
+                {% for chat_user in users %}
+                    <li><a href="{% url 'chat:direct' chat_user.username %}"><span class="mini-avatar" aria-hidden="true">{{ chat_user.username|first|upper }}</span><strong>{{ chat_user.username }}</strong><span aria-hidden="true">→</span></a></li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p class="muted">현재 대화할 수 있는 다른 사용자가 없습니다.</p>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}
+

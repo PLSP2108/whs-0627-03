@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block title %}{{ target_type }} 신고 · Tiny Market{% endblock %}
+
+{% block content %}
+<div class="report-layout">
+    <section class="auth-intro">
+        <span class="eyebrow">안전한 장터 만들기</span>
+        <h1>{{ target_type }} 신고</h1>
+        <p>신고는 운영 정책에 따라 기록되며, 서로 다른 사용자 3명의 신고가 누적되면 대상이 자동으로 제한됩니다.</p>
+        <ul class="security-notes">
+            <li>같은 대상은 한 번만 신고할 수 있습니다.</li>
+            <li>사실에 기반한 구체적인 사유를 작성해 주세요.</li>
+            <li>신고 기능을 반복적으로 남용하면 요청이 제한됩니다.</li>
+        </ul>
+    </section>
+    <section class="form-card" aria-labelledby="report-title">
+        <span class="status-pill">신고 대상</span>
+        <h2 id="report-title">
+            {% if target_type == "사용자" %}{{ target.username }}{% else %}{{ target.name }}{% endif %}
+        </h2>
+        <p class="form-lead">신고 사유는 10~1000자로 작성해 주세요.</p>
+        <form method="post" novalidate>
+            {% csrf_token %}
+            {% include "accounts/form_fields.html" %}
+            <button class="button button-danger button-full" type="submit">신고 제출</button>
+        </form>
+    </section>
+</div>
+{% endblock %}
+

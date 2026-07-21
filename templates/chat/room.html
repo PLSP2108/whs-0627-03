@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ room_title }} · Tiny Market{% endblock %}
+
+{% block content %}
+<div class="chat-page">
+    <header class="chat-heading">
+        <div>
+            <a class="back-link" href="{% url 'chat:hub' %}">← 채팅 목록</a>
+            <span class="eyebrow">{% if other_user %}1대1 채팅{% else %}전체 채팅{% endif %}</span>
+            <h1>{{ room_title }}</h1>
+            <p>{{ room_description }}</p>
+        </div>
+        <span id="chat-status" class="chat-status" role="status">연결 중</span>
+    </header>
+
+    <section
+        id="chat-app"
+        class="chat-panel"
+        data-websocket-path="{{ websocket_path }}"
+        data-current-user="{{ user.username }}"
+    >
+        <div id="chat-messages" class="chat-messages" aria-live="polite" aria-label="채팅 메시지">
+            {% for message in chat_messages %}
+                <article class="chat-message{% if message.sender == user %} chat-message-own{% endif %}">
+                    <div class="chat-message-meta"><strong>{{ message.sender.username }}</strong><time datetime="{{ message.created_at|date:'c' }}">{{ message.created_at|date:"m.d H:i" }}</time></div>
+                    <p>{{ message.content }}</p>
+                </article>
+            {% empty %}
+                <div id="chat-empty" class="chat-empty"><span aria-hidden="true">•••</span><p>아직 메시지가 없습니다. 먼저 인사해 보세요.</p></div>
+            {% endfor %}
+        </div>
+        <form id="chat-form" class="chat-compose">
+            <label class="sr-only" for="chat-input">메시지</label>
+            <textarea id="chat-input" rows="2" maxlength="1000" placeholder="메시지를 입력하세요" required disabled></textarea>
+            <button id="chat-send" class="button" type="submit" disabled>보내기</button>
+        </form>
+        <p id="chat-error" class="chat-error" role="alert"></p>
+    </section>
+</div>
+<script src="{% static 'js/chat.js' %}" defer></script>
+{% endblock %}
+

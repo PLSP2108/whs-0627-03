@@ -15,7 +15,7 @@ class ProductListView(ListView):
     paginate_by = 30
 
     def get_queryset(self):
-        return Product.objects.filter(status=Product.Status.ACTIVE).only(
+        return Product.objects.filter(status=Product.Status.ACTIVE, owner__is_active=True).only(
             "public_id", "name", "created_at"
         )
 
@@ -27,7 +27,9 @@ class ProductDetailView(DetailView):
     slug_url_kwarg = "public_id"
 
     def get_queryset(self):
-        return Product.objects.filter(status=Product.Status.ACTIVE).select_related("owner")
+        return Product.objects.filter(
+            status=Product.Status.ACTIVE, owner__is_active=True
+        ).select_related("owner")
 
 
 class ProductCreateView(LoginRequiredMixin, CreateView):

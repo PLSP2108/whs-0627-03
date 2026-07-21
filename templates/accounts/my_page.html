@@ -31,7 +31,7 @@
             <li><span>최근 로그인</span><strong>{{ user.last_login|date:"Y.m.d H:i"|default:"현재 세션" }}</strong></li>
         </ul>
         <a class="button button-secondary" href="{% url 'accounts:password_change' %}">비밀번호 변경</a>
+        <a class="text-link settings-inline-link" href="{% url 'moderation:my_reports' %}">내 신고 내역 보기 →</a>
     </section>
 </div>
 {% endblock %}
-

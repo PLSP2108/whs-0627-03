@@ -19,26 +19,44 @@ Tiny Market은 시큐어 코딩을 적용해 개발하는 간이 중고거래 �
 |URL|기능|접근 범위|
 |---|---|---|
 |`/`|홈|전체 공개|
+|`/healthz/`|애플리케이션 상태 확인|전체 공개|
 |`/accounts/register/`|회원가입|비로그인 사용자|
 |`/accounts/login/`|로그인|비로그인 사용자|
 |`/accounts/logout/`|로그아웃|POST 요청|
 |`/accounts/users/<아이디>/`|공개 프로필|전체 공개|
 |`/accounts/me/`|마이페이지 및 자기소개 변경|로그인 사용자|
 |`/accounts/me/password/`|비밀번호 변경|로그인 사용자|
-|`/healthz/`|상태 확인|전체 공개|
-|`/admin/`|Django 관리 페이지|관리자|
 |`/products/`|공개 상품명 목록|전체 공개|
+|`/products/search/`|상품명·설명 검색, 정렬 및 페이지네이션|전체 공개|
 |`/products/<상품 UUID>/`|가격·사진·설명 상세|전체 공개|
 |`/products/new/`|상품 등록|로그인 사용자|
 |`/products/mine/`|내 상품 관리|로그인 사용자|
 |`/products/<상품 UUID>/edit/`|상품 수정|상품 소유자|
-|`/products/<상품 UUID>/delete/`|상품 삭제 확인 및 처리|상품 소유자|
+|`/products/<상품 UUID>/delete/`|상품 삭제 확인은 GET, 처리는 POST|상품 소유자|
 |`/chat/`|1대1 채팅 목록과 사용자 선택|로그인 사용자|
 |`/chat/global/`|전체 사용자 채팅|로그인 사용자|
 |`/chat/direct/<아이디>/`|1대1 채팅|대화 참여자|
+|`/ws/chat/global/`|전체 채팅 WebSocket|로그인한 활성 사용자|
+|`/ws/chat/direct/<채팅방 UUID>/`|1대1 채팅 WebSocket|해당 대화 참여자|
 |`/reports/users/<아이디>/`|사용자 신고|로그인 사용자|
 |`/reports/products/<상품 UUID>/`|상품 신고|로그인 사용자|
 |`/reports/mine/`|내 신고 내역|로그인 사용자|
+|`/wallet/`|현재 가상 잔액과 본인의 송금 내역|로그인 사용자|
+|`/wallet/send/`|현재 비밀번호 재확인을 거치는 가상 송금|로그인 사용자, 변경은 POST|
+|`/manage/login/`|전용 관리자 로그인|활성 관리자 계정|
+|`/manage/`|관리 대시보드와 최근 감사 로그|활성 관리자|
+|`/manage/reauthenticate/`|민감한 관리 작업 전 비밀번호 재확인|활성 관리자|
+|`/manage/users/`|사용자 검색·조회 및 상태 관리|활성 관리자|
+|`/manage/products/`|상품 검색·조회 및 차단·해제|활성 관리자|
+|`/manage/reports/`|신고 조회 및 승인·반려|활성 관리자|
+|`/manage/messages/`|채팅 검색·조회 및 숨김·해제|활성 관리자|
+|`/manage/transfers/`|송금 내역 검색·읽기 전용 조회|활성 관리자|
+|`/manage/users/<내부 ID>/status/<상태>/`|사용자 상태 변경|최근 재인증한 관리자, POST 전용|
+|`/manage/products/<내부 ID>/status/<상태>/`|상품 차단·해제|최근 재인증한 관리자, POST 전용|
+|`/manage/reports/<내부 ID>/status/<상태>/`|신고 승인·반려|최근 재인증한 관리자, POST 전용|
+|`/manage/messages/<내부 ID>/hidden/<0 또는 1>/`|채팅 숨김·해제|최근 재인증한 관리자, POST 전용|
+
+Django 기본 `/admin/` 경로는 공개 URL 구성에서 제거되어 있으며 요청 시 404를 반환한다. 모든 운영 작업은 역할 검사, CSRF 보호, 민감 작업 재인증 및 감사 로그가 적용되는 `/manage/` 영역에서 수행한다.
 
 ## 로컬 실행 방법
 
@@ -343,7 +361,7 @@ Nginx를 같은 EC2에서 사용할 때 Django는 로컬 프록시가 덮어쓴 
 3. 데이터베이스의 `password` 열이 원문이 아니라 `argon2$...` 형식인지 확인합니다.
 4. HTTP 요청이 HTTPS로 전환되는지 확인합니다.
 5. 응답 쿠키에 `Secure`, `HttpOnly`, `SameSite=Lax`가 적용되는지 확인합니다.
-6. 일반 사용자가 `/admin/`에 로그인할 수 없는지 확인합니다.
+6. `/admin/`이 404를 반환하고, 일반 사용자가 `/manage/`에 직접 접근하면 403을 반환하는지 확인합니다.
 7. EC2에서만 RDS 5432 포트에 연결할 수 있는지 확인합니다.
 8. S3 버킷의 퍼블릭 접근 차단이 유지되는지 확인합니다.
 9. JPEG·PNG·WebP 상품 사진이 등록되고 S3 객체 키가 `product-images/` 아래에 생성되는지 확인합니다.

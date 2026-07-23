@@ -147,6 +147,76 @@ class AdministrationSecurityTests(TestCase):
         )
         self.assertNotIn("JOIN", report_query.upper())
 
+    def test_processed_reports_cannot_be_reviewed_again(self):
+        self.authorize_admin()
+        for initial_status in (
+            Report.Status.APPROVED,
+            Report.Status.REJECTED,
+            Report.Status.AUTO_ACTIONED,
+        ):
+            with self.subTest(initial_status=initial_status):
+                product = self.create_product()
+                report = Report.objects.create(
+                    reporter=self.other,
+                    target_product=product,
+                    reason="처리 완료 신고의 재처리를 차단하는 테스트입니다.",
+                    status=initial_status,
+                )
+                response = self.client.post(
+                    reverse(
+                        "administration:report_status",
+                        args=[report.pk, Report.Status.APPROVED],
+                    )
+                )
+
+                self.assertEqual(response.status_code, 400)
+                report.refresh_from_db()
+                product.refresh_from_db()
+                self.assertEqual(report.status, initial_status)
+                self.assertEqual(product.status, Product.Status.ACTIVE)
+
+        self.assertEqual(AdminAuditLog.objects.count(), 0)
+
+    def test_report_review_buttons_are_only_shown_for_received_reports(self):
+        self.authorize_admin()
+        received_product = self.create_product()
+        processed_product = self.create_product()
+        received = Report.objects.create(
+            reporter=self.other,
+            target_product=received_product,
+            reason="접수된 신고에는 검토 버튼이 표시되어야 합니다.",
+        )
+        processed = Report.objects.create(
+            reporter=self.other,
+            target_product=processed_product,
+            reason="처리된 신고에는 검토 버튼이 표시되지 않아야 합니다.",
+            status=Report.Status.REJECTED,
+        )
+
+        response = self.client.get(reverse("administration:reports"))
+
+        self.assertContains(
+            response,
+            reverse(
+                "administration:report_status",
+                args=[received.pk, Report.Status.APPROVED],
+            ),
+        )
+        self.assertNotContains(
+            response,
+            reverse(
+                "administration:report_status",
+                args=[processed.pk, Report.Status.APPROVED],
+            ),
+        )
+        self.assertNotContains(
+            response,
+            reverse(
+                "administration:report_status",
+                args=[processed.pk, Report.Status.REJECTED],
+            ),
+        )
+
     def test_actions_require_post_and_csrf(self):
         self.authorize_admin()
         url = reverse("administration:user_status", args=[self.user.pk, User.AccountStatus.SUSPENDED])

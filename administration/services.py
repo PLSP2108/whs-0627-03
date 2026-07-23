@@ -56,6 +56,8 @@ def review_report(actor, report_id, status):
     if status not in {Report.Status.APPROVED, Report.Status.REJECTED}:
         raise ValueError("invalid status")
     report = Report.objects.select_for_update().get(pk=report_id)
+    if report.status != Report.Status.RECEIVED:
+        raise ValueError("report has already been processed")
     target_product = None
     target_user = None
     if report.target_product_id:

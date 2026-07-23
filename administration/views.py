@@ -1,4 +1,5 @@
 from functools import wraps
+from urllib.parse import urlencode
 
 from django.conf import settings
 from django.contrib import messages
@@ -80,6 +81,7 @@ def reauthenticate(request):
         request.session[ADMIN_AUTH_SESSION_KEY] = timezone.now().timestamp()
         if not url_has_allowed_host_and_scheme(next_url, {request.get_host()}, require_https=request.is_secure()):
             next_url = reverse("administration:dashboard")
+        messages.success(request, "관리자 재인증이 완료되었습니다. 관리 작업을 다시 실행해 주세요.")
         return redirect(next_url)
     return render(request, "administration/reauthenticate.html", {"form": form, "next": next_url})
 
@@ -129,37 +131,34 @@ def transfer_list(request):
     return render(request, "administration/transfers.html", {"page_obj": _page(request, transfers)})
 
 
-def sensitive_action(service, success_message):
+def sensitive_action(service, success_message, return_view_name):
     def decorator(view):
         @admin_required
         @require_POST
         @wraps(view)
         def wrapped(request, *args, **kwargs):
+            return_url = reverse(return_view_name)
             if not recent_admin_auth(request):
-                return redirect(f"{reverse('administration:reauthenticate')}?next={request.get_full_path()}")
+                query = urlencode({"next": return_url})
+                return redirect(f"{reverse('administration:reauthenticate')}?{query}")
             try:
                 service(request.user, *args, **kwargs)
             except (ObjectDoesNotExist, ValueError):
                 return HttpResponseBadRequest("관리 요청 정보를 확인할 수 없습니다.")
             messages.success(request, success_message)
-            next_url = request.POST.get("next", "")
-            if not url_has_allowed_host_and_scheme(
-                next_url, {request.get_host()}, require_https=request.is_secure()
-            ):
-                next_url = reverse("administration:dashboard")
-            return redirect(next_url)
+            return redirect(return_url)
         return wrapped
     return decorator
 
 
-@sensitive_action(change_user_status, "사용자 상태를 변경했습니다.")
+@sensitive_action(change_user_status, "사용자 상태를 변경했습니다.", "administration:users")
 def user_status(request, user_id, status): pass
 
-@sensitive_action(change_product_status, "상품 상태를 변경했습니다.")
+@sensitive_action(change_product_status, "상품 상태를 변경했습니다.", "administration:products")
 def product_status(request, product_id, status): pass
 
-@sensitive_action(review_report, "신고 검토 결과를 저장했습니다.")
+@sensitive_action(review_report, "신고 검토 결과를 저장했습니다.", "administration:reports")
 def report_status(request, report_id, status): pass
 
-@sensitive_action(set_message_hidden, "채팅 메시지 공개 상태를 변경했습니다.")
+@sensitive_action(set_message_hidden, "채팅 메시지 공개 상태를 변경했습니다.", "administration:messages")
 def message_visibility(request, message_id, hidden): pass

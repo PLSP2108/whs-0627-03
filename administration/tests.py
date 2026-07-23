@@ -67,9 +67,38 @@ class AdministrationSecurityTests(TestCase):
         self.authorize_admin(recent=False)
         url = reverse("administration:user_status", args=[self.user.pk, User.AccountStatus.SUSPENDED])
         response = self.client.post(url, {"next": reverse("administration:users")})
-        self.assertRedirects(response, f"{reverse('administration:reauthenticate')}?next={url}")
+        expected = f"{reverse('administration:reauthenticate')}?next=%2Fmanage%2Fusers%2F"
+        self.assertRedirects(response, expected)
         self.user.refresh_from_db()
         self.assertTrue(self.user.is_active)
+
+    def test_reauthentication_returns_to_list_and_requires_explicit_second_action(self):
+        self.authorize_admin(recent=False)
+        product = self.create_product()
+        report = Report.objects.create(
+            reporter=self.other, target_product=product, reason="재인증 흐름을 검증하는 신고 사유입니다."
+        )
+        action_url = reverse("administration:report_status", args=[report.pk, Report.Status.APPROVED])
+        list_url = reverse("administration:reports")
+
+        response = self.client.post(action_url, {"next": list_url})
+        expected_reauth = f"{reverse('administration:reauthenticate')}?next=%2Fmanage%2Freports%2F"
+        self.assertRedirects(response, expected_reauth)
+
+        response = self.client.post(
+            expected_reauth,
+            {"password": PASSWORD, "next": list_url},
+        )
+        self.assertRedirects(response, list_url)
+        report.refresh_from_db()
+        self.assertEqual(report.status, Report.Status.RECEIVED)
+        self.assertEqual(AdminAuditLog.objects.count(), 0)
+
+        response = self.client.post(action_url, {"next": list_url})
+        self.assertRedirects(response, list_url)
+        report.refresh_from_db()
+        self.assertEqual(report.status, Report.Status.APPROVED)
+        self.assertEqual(AdminAuditLog.objects.count(), 1)
 
     def test_user_status_change_is_audited_without_password_or_balance(self):
         self.authorize_admin()

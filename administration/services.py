@@ -55,29 +55,33 @@ def change_product_status(actor, product_id, status):
 def review_report(actor, report_id, status):
     if status not in {Report.Status.APPROVED, Report.Status.REJECTED}:
         raise ValueError("invalid status")
-    report = Report.objects.select_for_update().select_related(
-        "target_user", "target_product"
-    ).get(pk=report_id)
+    report = Report.objects.select_for_update().get(pk=report_id)
+    target_product = None
+    target_user = None
+    if report.target_product_id:
+        target_product = Product.objects.select_for_update().get(pk=report.target_product_id)
+    elif report.target_user_id:
+        target_user = User.objects.select_for_update().get(pk=report.target_user_id)
     before = {"status": report.status}
-    if report.target_product:
-        before["target_product_status"] = report.target_product.status
-    elif report.target_user:
-        before["target_user_status"] = report.target_user.account_status
+    if target_product:
+        before["target_product_status"] = target_product.status
+    elif target_user:
+        before["target_user_status"] = target_user.account_status
     report.status = status
     report.save(update_fields=["status", "updated_at"])
     if status == Report.Status.APPROVED:
-        if report.target_product and report.target_product.status != Product.Status.DELETED:
-            report.target_product.status = Product.Status.BLOCKED
-            report.target_product.save(update_fields=["status", "updated_at"])
-        elif report.target_user:
-            report.target_user.account_status = User.AccountStatus.SUSPENDED
-            report.target_user.is_active = False
-            report.target_user.save(update_fields=["account_status", "is_active"])
+        if target_product and target_product.status != Product.Status.DELETED:
+            target_product.status = Product.Status.BLOCKED
+            target_product.save(update_fields=["status", "updated_at"])
+        elif target_user:
+            target_user.account_status = User.AccountStatus.SUSPENDED
+            target_user.is_active = False
+            target_user.save(update_fields=["account_status", "is_active"])
     after = {"status": report.status}
-    if report.target_product:
-        after["target_product_status"] = report.target_product.status
-    elif report.target_user:
-        after["target_user_status"] = report.target_user.account_status
+    if target_product:
+        after["target_product_status"] = target_product.status
+    elif target_user:
+        after["target_user_status"] = target_user.account_status
     _audit(actor, "report.review", report, before, after)
     return report
 

@@ -2,7 +2,9 @@ import uuid
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.db import connection
 from django.test import Client, TestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
@@ -12,6 +14,7 @@ from products.models import Product
 from wallet.models import Transfer
 
 from .models import AdminAuditLog
+from .services import review_report
 from .views import ADMIN_AUTH_SESSION_KEY
 
 
@@ -129,6 +132,20 @@ class AdministrationSecurityTests(TestCase):
         self.assertEqual(report.status, Report.Status.APPROVED)
         self.assertTrue(chat_message.is_hidden)
         self.assertEqual(AdminAuditLog.objects.count(), 3)
+
+    def test_report_lock_query_does_not_join_nullable_targets(self):
+        product = self.create_product()
+        report = Report.objects.create(
+            reporter=self.other, target_product=product, reason="PostgreSQL 행 잠금 회귀 테스트입니다."
+        )
+        with CaptureQueriesContext(connection) as captured:
+            review_report(self.admin, report.pk, Report.Status.APPROVED)
+        report_query = next(
+            item["sql"] for item in captured.captured_queries
+            if item["sql"].lstrip().upper().startswith("SELECT")
+            and "moderation_report" in item["sql"]
+        )
+        self.assertNotIn("JOIN", report_query.upper())
 
     def test_actions_require_post_and_csrf(self):
         self.authorize_admin()
